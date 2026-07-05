@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neural Glitch Override</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #020202;
+            overflow: hidden;
+            font-family: 'Courier New', Courier, monospace;
+            cursor: crosshair;
+        }
+        canvas {
+            display: block;
+            filter: contrast(120%) brightness(150%);
+        }
+        #terminal-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #0ff;
+            text-shadow: 0 0 5px #0ff, 0 0 15px #0ff, 0 0 30px #00f;
+            font-size: 4rem;
+            font-weight: bold;
+            letter-spacing: 5px;
+            pointer-events: none;
+            user-select: none;
+            text-align: center;
+            animation: textGlitch 2s infinite;
+        }
+        .subtext {
+            font-size: 1.2rem;
+            color: #f0f;
+            text-shadow: 0 0 5px #f0f;
+            margin-top: 10px;
+            display: block;
+        }
+        
+        /* CRT Scanline Effect */
+        body::after {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 2;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        @keyframes textGlitch {
+            0% { transform: translate(-50%, -50%) skew(0deg); }
+            20% { transform: translate(-52%, -50%) skew(-10deg); filter: hue-rotate(90deg); }
+            21% { transform: translate(-50%, -50%) skew(0deg); filter: hue-rotate(0deg); }
+            60% { transform: translate(-48%, -50%) skew(10deg); }
+            61% { transform: translate(-50%, -50%) skew(0deg); }
+            80% { opacity: 0.8; transform: translate(-50%, -48%); }
+            81% { opacity: 1; transform: translate(-50%, -50%); }
+        }
+    </style>
+</head>
+<body>
+    <div id="terminal-overlay">
+        SYSTEM_BREACH
+        <span class="subtext">SWARM PROTOCOL ACTIVE // MOVE MOUSE</span>
+    </div>
+    <canvas id="swarmCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('swarmCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let width, height;
+        let particles = [];
+        
+        const mouse = {
+            x: -1000,
+            y: -1000,
+            radius: 150
+        };
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = e.x;
+            mouse.y = e.y;
+        });
+
+        // Click to scramble the swarm
+        window.addEventListener('mousedown', () => {
+            particles.forEach(p => {
+                p.vx = (Math.random() - 0.5) * 40;
+                p.vy = (Math.random() - 0.5) * 40;
+            });
+        });
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.vx = (Math.random() - 0.5) * 2;
+                this.vy = (Math.random() - 0.5) * 2;
+                this.baseSize = Math.random() * 2 + 1;
+                this.color = Math.random() > 0.5 ? '#0ff' : '#f0f'; // Cyan or Magenta
+            }
+
+            update() {
+                // Kinetic movement
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // Friction
+                this.vx *= 0.98;
+                this.vy *= 0.98;
+
+                // Mouse interaction (Repulsion/Attraction math)
+                let dx = mouse.x - this.x;
+                let dy = mouse.y - this.y;
+                let distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < mouse.radius) {
+                    const forceDirectionX = dx / distance;
+                    const forceDirectionY = dy / distance;
+                    const force = (mouse.radius - distance) / mouse.radius;
+                    
+                    // Repel logic
+                    this.vx -= forceDirectionX * force * 0.8;
+                    this.vy -= forceDirectionY * force * 0.8;
+                }
+
+                // Standard drift if slow
+                if (Math.abs(this.vx) < 0.1) this.vx += (Math.random() - 0.5) * 0.2;
+                if (Math.abs(this.vy) < 0.1) this.vy += (Math.random() - 0.5) * 0.2;
+
+                // Bounce off edges
+                if (this.x < 0 || this.x > width) this.vx *= -1;
+                if (this.y < 0 || this.y > height) this.vy *= -1;
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.baseSize, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+            }
+        }
+
+        // Initialize Swarm
+        function init() {
+            particles = [];
+            const particleCount = (width * height) / 8000; // Scale density based on screen
+            for (let i = 0; i < particleCount; i++) {
+                particles.push(new Particle());
+            }
+        }
+
+        // Connect the nodes
+        function drawLines() {
+            for (let i = 0; i < particles.length; i++) {
+                for (let j = i; j < particles.length; j++) {
+                    let dx = particles[i].x - particles[j].x;
+                    let dy = particles[i].y - particles[j].y;
+                    let distance = Math.sqrt(dx * dx + dy * dy);
+
+                    if (distance < 100) {
+                        ctx.beginPath();
+                        ctx.strokeStyle = particles[i].color;
+                        ctx.globalAlpha = 1 - (distance / 100);
+                        ctx.lineWidth = 1;
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(particles[j].x, particles[j].y);
+                        ctx.stroke();
+                        ctx.globalAlpha = 1;
+                    }
+                }
+            }
+        }
+
+        function animate() {
+            // Motion blur effect using a semi-transparent black fill
+            ctx.fillStyle = 'rgba(2, 2, 2, 0.2)';
+            ctx.fillRect(0, 0, width, height);
+
+            particles.forEach(particle => {
+                particle.update();
+                particle.draw();
+            });
+            drawLines();
+            
+            requestAnimationFrame(animate);
+        }
+
+        init();
+        animate();
+    </script>
+</body>
+</html>
